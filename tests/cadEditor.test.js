@@ -23,10 +23,12 @@ describe('CADEditor Serialization', () => {
       strokeRect: jest.fn(),
       arc: jest.fn(),
       fillText: jest.fn(),
+      drawImage: jest.fn(),
       measureText: jest.fn().mockReturnValue({ width: 10 }),
     };
     mockCanvas = {
       getContext: jest.fn().mockReturnValue(mockContext),
+      getBoundingClientRect: jest.fn().mockReturnValue({ left: 0, top: 0 }),
       parentElement: {
         getBoundingClientRect: jest.fn().mockReturnValue({ width: 800, height: 600 }),
       },
@@ -36,9 +38,11 @@ describe('CADEditor Serialization', () => {
       height: 600,
     };
     global.document = {
+      createElement: jest.fn(() => ({ getContext: () => mockContext })),
       getElementById: jest.fn().mockReturnValue(mockCanvas),
       addEventListener: jest.fn(),
     };
+    global.requestAnimationFrame = jest.fn(callback => callback());
     global.window = {
       addEventListener: jest.fn(),
       devicePixelRatio: 1,
@@ -48,6 +52,7 @@ describe('CADEditor Serialization', () => {
   afterEach(() => {
     delete global.document;
     delete global.window;
+    delete global.requestAnimationFrame;
   });
 
   describe('serialize()', () => {
@@ -78,6 +83,37 @@ describe('CADEditor Serialization', () => {
   });
 
   describe('deserialize()', () => {
+    test('editing a loaded drawing leaves the saved block and its nested points intact', () => {
+      const editor = new CADEditor('test-canvas');
+      const saved = { shapes: [
+        { type: 'freehand', points: [{ x: 0, y: 0 }, { x: 40, y: 40 }] }
+      ] };
+      const original = structuredClone(saved);
+      editor.deserialize(saved);
+      editor.shapes[0].points[0].x = 20;
+      editor.selectedShapeIndex = 0;
+      editor.onKeyDown({ key: 'Delete' });
+      expect(editor.shapes).toEqual([]);
+      expect(saved).toEqual(original);
+      editor.deserialize(saved);
+      expect(editor.shapes).toEqual(original.shapes);
+    });
+
+    test('committing a new line refreshes the restored drawing immediately', () => {
+      const editor = new CADEditor('test-canvas');
+      const saved = { shapes: [{ type: 'line', x1: 0, y1: 0, x2: 20, y2: 20 }] };
+      editor.deserialize(saved);
+      const draw = jest.spyOn(editor, 'drawShape');
+      editor.onMouseDown({ button: 0, clientX: 40, clientY: 40 });
+      editor.onMouseUp({ clientX: 80, clientY: 60 });
+      expect(draw).toHaveBeenCalledWith(editor.shapes[1], false);
+      expect(saved.shapes).toHaveLength(1);
+      editor.undo();
+      expect(editor.shapes).toEqual(saved.shapes);
+      editor.redo();
+      expect(editor.shapes).toHaveLength(2);
+    });
+
     test('deserializes valid data correctly', () => {
       const editor = new CADEditor('test-canvas');
 
