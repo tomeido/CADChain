@@ -54,6 +54,15 @@ describe('Blockchain', () => {
       expect(results[0].valid).toBe(false);
     });
 
+    it('checks nested drawing edits even after a previous validation', async () => {
+      const block = await blockchain.addBlock({ shapes: [{ type: 'line', x1: 20 }] });
+      expect((await blockchain.isChainValid())[0].valid).toBe(true);
+      block.data.shapes[0].x1 = 40;
+      expect((await blockchain.isChainValid())[0].hashValid).toBe(false);
+      block.data.shapes[0].x1 = 20;
+      expect((await blockchain.isChainValid())[0].valid).toBe(true);
+    });
+
     it('should return invalid when previousHash link is broken', async () => {
       await blockchain.addBlock({ data: 'Block 1' });
       await blockchain.addBlock({ data: 'Block 2' });

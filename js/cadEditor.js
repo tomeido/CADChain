@@ -223,7 +223,7 @@ class CADEditor {
     if (shape) {
       this.pushUndo();
       this.shapes.push(shape);
-      this.onShapesChanged();
+      this.notifyShapesChanged();
     }
 
     this.render();
@@ -258,7 +258,7 @@ class CADEditor {
         type: 'text', x, y, text: text.trim(),
         stroke: this.strokeColor, fontSize: 14, lineWidth: this.lineWidth
       });
-      this.onShapesChanged();
+      this.notifyShapesChanged();
       this.render();
     }
   }
@@ -279,7 +279,7 @@ class CADEditor {
       this.pushUndo();
       this.shapes.splice(this.selectedShapeIndex, 1);
       this.selectedShapeIndex = -1;
-      this.onShapesChanged();
+      this.notifyShapesChanged();
       this.render();
     }
   }
@@ -606,21 +606,19 @@ class CADEditor {
 
   undo() {
     if (this.undoStack.length === 0) return;
-    this.cacheDirty = true;
     this.redoStack.push(structuredClone(this.shapes));
     this.shapes = this.undoStack.pop();
     this.selectedShapeIndex = -1;
-    this.onShapesChanged();
+    this.notifyShapesChanged();
     this.requestRender();
   }
 
   redo() {
     if (this.redoStack.length === 0) return;
-    this.cacheDirty = true;
     this.undoStack.push(structuredClone(this.shapes));
     this.shapes = this.redoStack.pop();
     this.selectedShapeIndex = -1;
-    this.onShapesChanged();
+    this.notifyShapesChanged();
     this.requestRender();
   }
 
@@ -663,8 +661,7 @@ class CADEditor {
     this.pushUndo();
     this.shapes = [];
     this.selectedShapeIndex = -1;
-    this.onShapesChanged();
-    this.cacheDirty = true;
+    this.notifyShapesChanged();
     this.render();
   }
 
@@ -696,12 +693,12 @@ class CADEditor {
    * JSON에서 도면을 복원
    */
   deserialize(data) {
-    if (!data || !data.shapes) return;
+    if (!Array.isArray(data?.shapes)) return;
     this.pushUndo();
-    this.cacheDirty = true;
-    this.shapes = data.shapes;
+    // 편집 중인 도형과 블록에 보관한 원본이 같은 배열을 공유하지 않도록 한다.
+    this.shapes = structuredClone(data.shapes);
     this.selectedShapeIndex = -1;
-    this.onShapesChanged();
+    this.notifyShapesChanged();
     this.render();
   }
 
@@ -722,6 +719,11 @@ class CADEditor {
    */
   toDataURL() {
     return this.canvas.toDataURL('image/png');
+  }
+
+  notifyShapesChanged() {
+    this.cacheDirty = true;
+    this.onShapesChanged();
   }
 
   /**

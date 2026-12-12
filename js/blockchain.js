@@ -22,10 +22,11 @@ class Block {
    * 블록 데이터를 SHA-256으로 해싱
    */
   async calculateHash() {
-    if (!this.dataStr) {
-      this.dataStr = JSON.stringify(this.data);
-    }
-    const content = this.index + this.previousHash + this.timestamp + this.dataStr + this.nonce;
+    return this.#hashSerialized(JSON.stringify(this.data));
+  }
+
+  async #hashSerialized(dataStr) {
+    const content = this.index + this.previousHash + this.timestamp + dataStr + this.nonce;
 
     // 캐싱된 콘텐츠가 현재 콘텐츠와 동일하면 캐시된 해시 반환
     if (this._cachedContent === content && this._cachedHash) {
@@ -51,9 +52,10 @@ class Block {
    */
   async mineBlock(difficulty) {
     const target = Array(difficulty + 1).join('0');
-    this.dataStr = JSON.stringify(this.data);
+    // 채굴할 때만 같은 직렬화 결과를 여러 nonce에 재사용한다.
+    const dataStr = JSON.stringify(this.data);
     while (true) {
-      this.hash = await this.calculateHash();
+      this.hash = await this.#hashSerialized(dataStr);
       if (this.hash.substring(0, difficulty) === target) {
         break;
       }
